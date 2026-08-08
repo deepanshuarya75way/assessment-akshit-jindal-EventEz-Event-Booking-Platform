@@ -15,7 +15,7 @@ import nightlifeRouter from './routes/nightlifeRoutes.js';
 import { stripeWebhooks } from './controllers/stripeWebhooks.js';
 
 const app = express();
-const port = 3000;
+const port = process.env.PORT || 3000;
 
 await connectDB()
 
@@ -89,5 +89,5 @@ app.use('/api/sports', authMw, sportsRouter)
 app.use('/api/nightlife', authMw, nightlifeRouter)
 
 
-app.listen(port, ()=> console.log(`Server listening at http://localhost:${port}`));
+app.listen(port, ()=> console.log(`Server listening on port ${port}`));
 
