@@ -273,8 +273,8 @@ const SportsSeatLayout = () => {
 
   const seatsSectionRef = useRef(null)
 
-  const { axios, getToken, user } = useAppContext();
-
+  const { axios, getToken, user, selectedLocation } = useAppContext();
+  const [pricing, setPricing] = useState(null)
   // Get sport-specific color scheme for each direction
   const getDirectionColors = useMemo(() => {
     const sport = event?.sport?.toLowerCase()
@@ -444,7 +444,7 @@ const SportsSeatLayout = () => {
 
       if(!selectedSeats.length) return toast.error('Please select seats');
 
-      const {data} = await axios.post('/api/sports/booking/create', {eventId: id, selectedSeats}, {headers: { Authorization: `Bearer ${await getToken()}` }});
+      const {data} = await axios.post('/api/sports/booking/create', {eventId: id, selectedSeats, city: selectedLocation}, {headers: { Authorization: `Bearer ${await getToken()}` }});
 
       if (data.success){
 
@@ -463,8 +463,17 @@ const SportsSeatLayout = () => {
     }
 
   }
-
+  const getPricing = async () =>{
+    try{
+      const { data } = await axios.get(`/api/sports/price/${id}`, {params: {city: selectedLocation}})
+      if(data.success) setPricing(data.pricing)
+    }catch(error){
+      console.log(error);
+      }
+  }
   useEffect(()=>{ getEvent(); getOccupiedSeats(); },[id])
+  useEffect(()=>{getPricing();},[id,selectedLocation])
+  const ticketPrice = pricing ? pricing.finalPrice : event?.price
 
   // Helper function to create arc path for stands
 
@@ -1469,7 +1478,15 @@ const SportsSeatLayout = () => {
 
             <p className='text-xs text-gray-500'>Ticket Price</p>
 
-            <p className='text-primary font-semibold text-xl'>₹{event.price}</p>
+            {pricing?. discountApplied ?(
+              <div>
+                <p className='text-gray-500 text-sm line-through'>Rs{pricing.originalPrice}</p>
+                <p className='text-primary font-semibold text-xl'>Rs{pricing.finalPrice}</p>
+                <p className='text-xs text-green-400 mt-1'>Rs{pricing.discount} off for {pricing.city} bookings</p>
+                </div>
+            ) : (
+              <p className='text-primary font-semibold text-xl'>Rs{ticketPrice}</p>
+            )}
 
           </div>
 
@@ -1497,7 +1514,7 @@ const SportsSeatLayout = () => {
 
               <p className='text-sm font-semibold mt-4 text-primary'>
 
-                Total: ₹{(event.price * selectedSeats.length).toFixed(2)}
+                Total: ₹{(ticketPrice * selectedSeats.length).toFixed(2)}
 
               </p>
 

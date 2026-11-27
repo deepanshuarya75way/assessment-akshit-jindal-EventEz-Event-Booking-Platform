@@ -1,6 +1,7 @@
 import SportEvent from '../models/SportEvent.js'
 import Booking from '../models/Booking.js'
 import stripe from 'stripe'
+import { applyCityDiscount } from '../utils/cityDiscount.js';
 
 // Mock sports events for admin to select from
 const mockSportEvents = [
@@ -61,11 +62,25 @@ export const getOccupiedSeatsForEvent = async (req, res) => {
     }
 };
 
+export const getSportEventPrice = async(req,res) =>{
+    try{
+        const {eventId} = req.params;
+        const {city} = req.query;
+        const event = await SportEvent.findById(eventId);
+        if(!event) return res.json({ success: false, message: 'Event not found'});
+        res.json({ success: true, pricing: applyCityDiscount(event.price, city, 'sport')});
+
+    }catch(error){
+        console.error('Error fetching sport event price:',error);
+        res.status(500).json({success: false, message: 'Server error'});
+        
+    }
+};
 // Create booking for sport event with Stripe
 export const createSportBooking = async (req, res) => {
     try {
         const { userId } = req.auth();
-        const { eventId, selectedSeats, customAmount } = req.body;
+        const { eventId, selectedSeats, customAmount, city } = req.body;
         const { origin } = req.headers;
 
         const event = await SportEvent.findById(eventId);
@@ -80,7 +95,8 @@ export const createSportBooking = async (req, res) => {
         }
 
         // Use custom amount for chess (ticket-based pricing), otherwise use event price
-        const amount = customAmount || (event.price * selectedSeats.length);
+        const { finalPrice } = applyCityDiscount(event.price, city, 'sport');
+        const amount = customAmount || (finalPrice* selectedSeats.length);
 
         const booking = await Booking.create({
             user: userId,
@@ -102,7 +118,7 @@ export const createSportBooking = async (req, res) => {
             price_data: {
                 currency: 'inr',
                 product_data: { name: event.title },
-                unit_amount: Math.floor(amount) * 100
+                unit_amount: Math.round(amount) * 100
             },
             quantity: 1
         }];
